@@ -270,6 +270,9 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
   const [busy, setBusy] = useState(false);
   const [memPage, setMemPage] = useState(0);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  /** 批量操作（issue #19）：已勾选记忆，键为 `${workspace}\u0000${id}`（同 id 不会跨工作区冲突）。 */
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchBusy, setBatchBusy] = useState(false);
   const [view, setView] = useState<"mem" | "esr" | "preview" | "telemetry" | "config">("mem");
   const [esrGraph, setEsrGraph] = useState(false);
   const [gcDryRun, setGcDryRun] = useState(true);
@@ -505,9 +508,65 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
   const memPageSafe = Math.min(memPage, memPageCount - 1);
   const memPageRows = flatRows.slice(memPageSafe * MEM_PAGE_SIZE, (memPageSafe + 1) * MEM_PAGE_SIZE);
 
+  const selKey = (m: MemoryRecord) => `${m.workspace}\u0000${m.id}`;
+  const filteredMems: MemoryRecord[] = [];
+  for (const r of flatRows) if (r.kind === "row") filteredMems.push(r.m);
+  const pageMems: MemoryRecord[] = [];
+  for (const r of memPageRows) if (r.kind === "row") pageMems.push(r.m);
+  const selectedMems = filteredMems.filter((m) => selected.has(selKey(m)));
+  const pageAllSelected = pageMems.length > 0 && pageMems.every((m) => selected.has(selKey(m)));
+
+  const toggleSelect = (m: MemoryRecord) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const k = selKey(m);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
+  const selectMany = (list: MemoryRecord[], on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const m of list) {
+        if (on) next.add(selKey(m));
+        else next.delete(selKey(m));
+      }
+      return next;
+    });
+
+  /** 对勾选项批量归档/删除：只弹一次确认；逐条调用现有接口，汇总失败数。 */
+  const runBatch = async (op: "archive" | "delete") => {
+    const targets = selectedMems;
+    if (targets.length === 0 || batchBusy) return;
+    const sample = targets.slice(0, 3).map((m) => `- ${m.text.slice(0, 40)}`).join("\n");
+    const msg =
+      op === "delete"
+        ? tr("永久删除选中的 {0} 条记忆?\n{1}", { "0": targets.length, "1": sample })
+        : tr("归档选中的 {0} 条记忆?\n{1}", { "0": targets.length, "1": sample });
+    if (!window.confirm(msg)) return;
+    setBatchBusy(true);
+    setError(null);
+    let failed = 0;
+    let lastErr = "";
+    for (const m of targets) {
+      try {
+        if (op === "delete") await api.remove(m.id, m.workspace);
+        else await api.archive(m.id, m.workspace);
+      } catch (e) {
+        failed += 1;
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+    setSelected(new Set());
+    setBatchBusy(false);
+    if (failed > 0) setError(tr("批量操作失败 {0}/{1} 条：{2}", { "0": failed, "1": targets.length, "2": lastErr }));
+    await refresh();
+  };
+
   // 记忆分页：筛选条件变化回到第 1 页；数据变化后越界则收拢到最后一页。
   useEffect(() => {
     setMemPage(0);
+    setSelected(new Set());
   }, [workspace, status, kind, q]);
   useEffect(() => {
     if (memPage >= memPageCount) setMemPage(Math.max(0, memPageCount - 1));
@@ -824,6 +883,26 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
         </div>
       )}
 
+      {filteredMems.length > 0 && (
+        <div style={{ ...s.row, marginBottom: 6 }}>
+          <label style={{ fontSize: 12.5, display: "flex", alignItems: "center", gap: 4 }}>
+            <input type="checkbox" checked={pageAllSelected} onChange={(e) => selectMany(pageMems, e.target.checked)} />
+            {tr("全选当前页")}
+          </label>
+          <button style={s.btn} title={tr("选中当前筛选结果的全部记忆（含其他页）")} onClick={() => selectMany(filteredMems, true)}>
+            {tr("选中全部筛选结果（{0}）", { "0": filteredMems.length })}
+          </button>
+          {selectedMems.length > 0 && (
+            <>
+              <span style={{ fontSize: 12.5 }}>{tr("已选 {0} 条", { "0": selectedMems.length })}</span>
+              <button style={s.btn} disabled={batchBusy} onClick={() => void runBatch("archive")}>{tr("批量归档")}</button>
+              <button style={s.btn} disabled={batchBusy} onClick={() => void runBatch("delete")}>{tr("批量删除")}</button>
+              <button style={s.linkBtn} onClick={() => setSelected(new Set())}>{tr("清除选择")}</button>
+            </>
+          )}
+        </div>
+      )}
+
       <table style={s.table}>
         <colgroup>
           <col style={{ width: 58 }} />
@@ -847,6 +926,7 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
             ) : (
               <tr key={r.m.id}>
                 <td style={{ ...s.td, whiteSpace: "nowrap" }}>
+                  <input type="checkbox" style={{ marginRight: 4 }} checked={selected.has(selKey(r.m))} onChange={() => toggleSelect(r.m)} aria-label={tr("选择")} />
                   <span style={{ ...s.badge, background: KIND_COLORS[r.m.kind] ?? "#6b7280" }}>{kindLabel(r.m.kind)}</span>
                   {r.m.status === "archived" && <span style={{ ...s.tag, color: "#b45309", background: "#fef3c7" }}>archived</span>}
                   {supersedeIndex.replacedBy.has(r.m.id) && (
