@@ -136,6 +136,35 @@ test("extractPreference: ignores ordinary instructions, questions, meta-talk", (
   assert.equal(extractPreference("编辑了配置文件"), null);
 });
 
+test("extractPreference: contrastive sentence is stored whole, not as an inverted tail", () => {
+  const r = extractPreference("该ASK就ASK，不该ASK别ASK");
+  assert.ok(r !== null);
+  assert.equal(r.direction, "rule");
+  assert.equal(r.text, "user rule: 该ASK就ASK，不该ASK别ASK");
+  assert.ok(r.tags.includes("rule"));
+  assert.notEqual(r.text, "user avoid: ASK");
+});
+
+test("extractPreference: scolding / criticism is not captured as a preference", () => {
+  for (const t of ["别再犯这种低级错误", "怎么又改错了，不要再改错", "跟你说过多少遍了，别再这样搞错"]) {
+    assert.equal(extractPreference(t), null, t);
+  }
+  // a genuine avoid rule still works
+  assert.ok(extractPreference("别再用那个旧脚本了") !== null);
+});
+
+test("extractPreference: sentence-final 吗/呢 questions are skipped", () => {
+  for (const t of ["明白吗/", "不要用 esbuild 吗", "别再用旧脚本了吗？", "以后统一用 pnpm 呢。"]) {
+    assert.equal(extractPreference(t), null, t);
+  }
+});
+
+test("extractPreference: path fragments and unbalanced clauses are dropped", () => {
+  assert.equal(extractPreference("不要放在 (d:/x、d:/ws、d:/x/run）"), null);
+  assert.equal(extractPreference("别碰这些问题之类"), null);
+  assert.equal(extractPreference("别这样"), null);
+});
+
 test("extractPreference: deterministic and bounded clauses", () => {
   const r = extractPreference(`不要用这个超级超级超级超级超级超级超级超级超级超级超级超级超级超级超级
     超级超级超级超级超级超级超级超级超级超级超级超级超级长的命令来做这件事`);
