@@ -319,3 +319,34 @@ test("preference memories outrank decisions in the [ENGRAM] index", async () => 
 function stat(stats, key) {
   return stats[key] ?? 0;
 }
+
+// ── pending area (issue #19): auto-captured preferences need confirmation ──
+
+test("auto-captured preferences are pending: excluded from the [ENGRAM] index until confirmed", async () => {
+  const domain = await openEngramDomain(fakeFacility());
+  const adapter = { storeMemory: (entry) => domain.storeMemory(entry, CONFIG) };
+  const listeners = new Map();
+  const ctx = { on: (n, fn) => { listeners.set(n, fn); return () => {}; } };
+  installPreferenceCapture(ctx, adapter, CONFIG, { warn: () => {} });
+  const session = { id: "sess-pend", header: { cwd: "/ws" }, events: [] };
+  await listeners.get("session/event")(session, { type: "user/message", data: { source: { kind: "user" }, text: "不要用 esbuild" } });
+  await new Promise((r) => setTimeout(r, 20));
+
+  const [pref] = domain.listMemories("/ws").filter((m) => m.kind === "preference");
+  assert.ok(pref.tags.includes("pending"), "auto-captured preference carries the pending tag");
+  assert.equal(selectIndexMemories(domain, "/ws", CONFIG).length, 0, "pending preference is not pinned into the index");
+
+  // a manually stored preference (no pending tag) is unaffected
+  await domain.storeMemory({ workspace: "/ws", kind: "preference", text: "user prefer: pnpm", tags: ["preference"], sessionId: "s", signal: 0.9 }, CONFIG);
+  assert.equal(selectIndexMemories(domain, "/ws", CONFIG).length, 1);
+
+  assert.equal(await domain.confirmMemory("/ws", pref.id), true);
+  const confirmed = domain.listMemories("/ws").find((m) => m.id === pref.id);
+  assert.ok(!confirmed.tags.includes("pending"));
+  assert.ok(confirmed.tags.includes("confirmed"));
+  assert.equal(selectIndexMemories(domain, "/ws", CONFIG).length, 2, "confirmed preference enters the index");
+
+  assert.equal(await domain.confirmMemory("/ws", pref.id), false, "confirming twice is a no-op");
+  assert.equal(await domain.confirmMemory("/other", pref.id), false, "workspace-scoped");
+  await domain.close();
+});

@@ -822,3 +822,21 @@ test("GET /approvals lists evidence-passed procedures as pending, POST approves 
   await approvals.handler(req({ method: "POST", url: `${API_PREFIX}/approvals`, body: { workspace: ws, id: procedure.id, action: "yeet" } }), bad);
   assert.equal(bad._out.status, 400);
 });
+
+test("api: POST /memories/confirm clears the pending tag; 404 when not pending", async () => {
+  const domain = await openEngramDomain(fakeFacility());
+  await domain.storeMemory({ workspace: "/w", kind: "preference", text: "user avoid: x", tags: ["preference", "pending"], sessionId: "s" }, CONFIG);
+  const service = { config: CONFIG, captureStats: { total: 0, git: 0, file: 0, error: 0 }, openedDomain: () => domain, getDomain: () => Promise.resolve(domain) };
+  const routes = makeEngramRoutes(service);
+  const [m] = domain.searchMemories({ workspace: "/w", q: "avoid" });
+  const call = async (body) => {
+    const r = res();
+    await route(routes, `${API_PREFIX}/memories/confirm`, "POST").handler(req({ method: "POST", url: `${API_PREFIX}/memories/confirm`, body }), r);
+    return r._out.status;
+  };
+  assert.equal(await call({ id: m.id, workspace: "/w" }), 200);
+  assert.equal(domain.listMemories("/w")[0].tags.includes("pending"), false);
+  assert.equal(await call({ id: m.id, workspace: "/w" }), 404);
+  assert.equal(await call({ id: m.id }), 400);
+  await domain.close();
+});

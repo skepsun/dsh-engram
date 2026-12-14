@@ -37,7 +37,10 @@ with one goal: **save tokens**.
   standing user rule is the first line the model sees each session; per-session
   cap + recent-window dedup mirror the auto-capture discipline. Zero LLM, zero
   embeddings, deterministic and pure — extracted clauses are bounded, and every
-  write still goes through the secret redactor.
+  write still goes through the secret redactor. Auto-captured preferences land in
+  a **pending** area (`pending` tag): they stay out of the `[ENGRAM]` block until a
+  human confirms them in the memory list (`POST /memories/confirm`); scolding
+  messages, trailing `吗/呢` questions and fragment clauses are never captured.
 - **Symbolic index + progressive disclosure** — a compact `[ENGRAM]` block (default
   budget 700 chars ≈ 175 tokens; one line per memory) is injected at prompt
   assembly and **frozen per session**, keeping the request prefix byte-stable for

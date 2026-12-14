@@ -468,6 +468,16 @@ export class EngramApi {
     );
   }
 
+  async confirm(id: string, workspace: string): Promise<void> {
+    await readJson(
+      await fetch(`${API_PREFIX}/memories/confirm`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, workspace }),
+      }),
+    );
+  }
+
   async remove(id: string, workspace: string): Promise<void> {
     await readJson(
       await fetch(`${API_PREFIX}/memories/delete`, {

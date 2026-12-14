@@ -535,6 +535,31 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
     });
 
   /** 对勾选项批量归档/删除：只弹一次确认；逐条调用现有接口，汇总失败数。 */
+  const isPending = (m: MemoryRecord) => m.tags.includes("pending");
+  const selectedPending = selectedMems.filter(isPending);
+  const pendingMems = filteredMems.filter(isPending);
+
+  /** 待确认区：确认后移除 pending 标签，才会进入 [ENGRAM] 索引。逐条调用，免弹窗。 */
+  const confirmMems = async (list: MemoryRecord[]) => {
+    if (list.length === 0 || batchBusy) return;
+    setBatchBusy(true);
+    setError(null);
+    let failed = 0;
+    let lastErr = "";
+    for (const m of list) {
+      try {
+        await api.confirm(m.id, m.workspace);
+      } catch (e) {
+        failed += 1;
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+    setSelected(new Set());
+    setBatchBusy(false);
+    if (failed > 0) setError(tr("批量操作失败 {0}/{1} 条：{2}", { "0": failed, "1": list.length, "2": lastErr }));
+    await refresh();
+  };
+
   const runBatch = async (op: "archive" | "delete") => {
     const targets = selectedMems;
     if (targets.length === 0 || batchBusy) return;
@@ -892,9 +917,17 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
           <button style={s.btn} title={tr("选中当前筛选结果的全部记忆（含其他页）")} onClick={() => selectMany(filteredMems, true)}>
             {tr("选中全部筛选结果（{0}）", { "0": filteredMems.length })}
           </button>
+          {pendingMems.length > 0 && (
+            <button style={s.btn} title={tr("待确认的自动捕获偏好不会进入 [ENGRAM] 索引，确认后才生效")} onClick={() => setSelected(new Set(pendingMems.map(selKey)))}>
+              {tr("选中待确认（{0}）", { "0": pendingMems.length })}
+            </button>
+          )}
           {selectedMems.length > 0 && (
             <>
               <span style={{ fontSize: 12.5 }}>{tr("已选 {0} 条", { "0": selectedMems.length })}</span>
+              {selectedPending.length > 0 && (
+                <button style={s.btnPrimary} disabled={batchBusy} onClick={() => void confirmMems(selectedPending)}>{tr("确认选中（{0}）", { "0": selectedPending.length })}</button>
+              )}
               <button style={s.btn} disabled={batchBusy} onClick={() => void runBatch("archive")}>{tr("批量归档")}</button>
               <button style={s.btn} disabled={batchBusy} onClick={() => void runBatch("delete")}>{tr("批量删除")}</button>
               <button style={s.linkBtn} onClick={() => setSelected(new Set())}>{tr("清除选择")}</button>
@@ -928,6 +961,9 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
                 <td style={{ ...s.td, whiteSpace: "nowrap" }}>
                   <input type="checkbox" style={{ marginRight: 4 }} checked={selected.has(selKey(r.m))} onChange={() => toggleSelect(r.m)} aria-label={tr("选择")} />
                   <span style={{ ...s.badge, background: KIND_COLORS[r.m.kind] ?? "#6b7280" }}>{kindLabel(r.m.kind)}</span>
+                  {isPending(r.m) && (
+                    <span style={{ ...s.tag, color: "#b45309", background: "#fef3c7" }} title={tr("待确认：确认前不会进入 [ENGRAM] 索引")}>{tr("待确认")}</span>
+                  )}
                   {r.m.status === "archived" && <span style={{ ...s.tag, color: "#b45309", background: "#fef3c7" }}>archived</span>}
                   {supersedeIndex.replacedBy.has(r.m.id) && (
                     <span style={{ ...s.tag, color: "#b45309", background: "#fef3c7" }} title={tr("已被 {0} 替代（旧行保留、召回降级）", { "0": (supersedeIndex.replacedBy.get(r.m.id) ?? []).map((x) => `#${x.id.slice(0, 8)}`).join(", ") })}>
@@ -953,6 +989,9 @@ export function EngramSection({ api, t, scope }: EngramSectionFace) {
                 <td style={s.td}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                     <button style={s.linkBtn} title={tr("在侧栏打开详情")} onClick={() => { setDetail({ kind: "memory", memory: r.m }); setDetailNotice(null); }}>{tr("详情")}</button>
+                    {isPending(r.m) && (
+                      <button style={s.btnPrimary} title={tr("确认后进入 [ENGRAM] 索引")} disabled={batchBusy} onClick={() => void act(() => api.confirm(r.m.id, r.m.workspace))}>{tr("确认")}</button>
+                    )}
                     <button style={s.btn} title={tr("归档（TTL/软删，可恢复不载入索引）")} onClick={() => void act(() => api.archive(r.m.id, r.m.workspace))}>{tr("归档")}</button>
                     <button style={s.btn} title={tr("永久删除")} onClick={() => { if (window.confirm(tr("删除这条记忆?\n{0}", { "0": r.m.text.slice(0, 60) }))) void act(() => api.remove(r.m.id, r.m.workspace)); }}>{tr("删除")}</button>
                   </div>
