@@ -296,6 +296,8 @@ function fakeCtx(overrides = {}) {
     on() { return () => {}; },
     reflect: { provide() {} },
     llm: null,
+    // DSH ≥ 0.2.3 BasicCompactionEngine registers a projection in its constructor.
+    sessionProjections: { register: async () => ({ stateOf: () => undefined }) },
     ...overrides,
   };
 }

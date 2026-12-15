@@ -24,8 +24,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tmp = mkdtempSync(join(tmpdir(), "dsh-engram-pack-"));
 const PEERS = [
   "@deepseek-ai/cordis@^4.0.2",
-  "@deepseek-ai/dsh-settings@>=0.1.2-alpha.2 <0.3.0-0",
-  "@deepseek-ai/dsh-storage-domain@>=0.1.2-alpha.2 <0.3.0-0",
+  "@deepseek-ai/dsh-settings@>=0.1.2-alpha.2 <0.4.0-0",
+  "@deepseek-ai/dsh-storage-domain@>=0.1.2-alpha.2 <0.4.0-0",
   "@deepseek-ai/schemastery@^3.18.2",
 ];
 

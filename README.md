@@ -267,8 +267,8 @@ curl -s -X POST http://127.0.0.1:3080/api/dsh-engram/import \
 <!-- dsh-market compatibility block — keep labels bilingual and in sync with
      docs/RELEASE-NOTES.TEMPLATE.md (market README convention) -->
 
-- **DSH 版本 / DSH versions**: `>=0.1.2-alpha.2 <0.3.0-0` (本版 `0.9.0`; 已发布的 `0.3.7`、`0.4.0` 仍声明旧的 `0.1.x` 范围 `>=0.1.2-alpha.2 <0.2.0-0` — 见下方矩阵)
-- **最后验证日期 / Last verified**: 2026-10-27 — DSH `0.2.1-rc.2` (`dsh --version`), web profile live composition; npm test 483/483
+- **DSH 版本 / DSH versions**: `>=0.1.2-alpha.2 <0.4.0-0` (本版 `0.9.0`; 已发布的 `0.3.7`、`0.4.0` 仍声明旧的 `0.1.x` 范围 `>=0.1.2-alpha.2 <0.2.0-0` — 见下方矩阵)
+- **最后验证日期 / Last verified**: 2026-12-15 — peer packages of DSH `0.3.0-rc.2` and `0.2.3-alpha.4` (unit suite + pack/import check; **no live DSH 0.3 host run yet**). Earlier live check: 2026-10-27, DSH `0.2.1-rc.2`, web profile
 - **安装方式已验证 / Verified install**: `dsh plugin --profile web add dsh-engram`
 
 > **Short version.** Every **published** release (`0.2.0` … `0.3.6`) supports
@@ -440,7 +440,7 @@ feature-detected legacy fallback).
 
 | Component | Supported range |
 | --- | --- |
-| DSH runtime / host / client package family | `>=0.1.2-alpha.2 <0.3.0-0` |
+| DSH runtime / host / client package family | `>=0.1.2-alpha.2 <0.4.0-0` |
 | `@deepseek-ai/cordis` | `^4.0.2` |
 | `@deepseek-ai/schemastery` | `^3.18.2` |
 | Node.js | `>=22.19.0` |

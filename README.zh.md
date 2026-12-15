@@ -167,8 +167,8 @@ curl -s -X POST http://127.0.0.1:3080/api/dsh-engram/import \
 
 <!-- dsh-market 兼容信息块 —— 与 docs/RELEASE-NOTES.TEMPLATE.md 的市场 README 公约保持一致 -->
 
-- **DSH 版本**：`>=0.1.2-alpha.2 <0.3.0-0`（本版 `0.7.2`；已发布的 `0.3.7`、`0.4.0` 仍声明旧的 `0.1.x` 范围 `>=0.1.2-alpha.2 <0.2.0-0` —— 见下文矩阵）
-- **最后验证日期**：2026-10-27 —— DSH `0.2.1-rc.2`（`dsh --version`）+ web profile 实机组合；npm test 483/483 通过
+- **DSH 版本**：`>=0.1.2-alpha.2 <0.4.0-0`（本版 `0.7.2`；已发布的 `0.3.7`、`0.4.0` 仍声明旧的 `0.1.x` 范围 `>=0.1.2-alpha.2 <0.2.0-0` —— 见下文矩阵）
+- **最后验证日期**：2026-12-15 —— 针对 DSH `0.3.0-rc.2` 与 `0.2.3-alpha.4` 的 peer 包（单元测试套件 + 打包导入检查；**尚未在真实 DSH 0.3 宿主上实机运行**）。此前实机验证：2026-10-27，DSH `0.2.1-rc.2`，web profile
 - **安装方式已验证**：`dsh plugin --profile web add dsh-engram`
 
 > **一句话结论**：所有**已真正发布**的版本（`0.2.0` … `0.3.6`）**只支持旧版
@@ -293,7 +293,7 @@ Config** 模型（并带特性检测的旧代际回退）。
 
 | 组件 | 适配版本 |
 | --- | --- |
-| DSH runtime / host / client 包族 | `>=0.1.2-alpha.2 <0.3.0-0` |
+| DSH runtime / host / client 包族 | `>=0.1.2-alpha.2 <0.4.0-0` |
 | `@deepseek-ai/cordis` | `^4.0.2` |
 | `@deepseek-ai/schemastery` | `^3.18.2` |
 | Node.js | `>=22.19.0` |

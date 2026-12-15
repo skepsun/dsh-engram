@@ -48,6 +48,12 @@ const tokenMeter = {
   },
 };
 const sessions = { flush: async () => {} };
+/**
+ * DSH ≥ 0.2.3: `BasicCompactionEngine` declares `sessionProjections` and
+ * registers its answered-route projection in the constructor. Older bases never
+ * read it, so providing it unconditionally is harmless.
+ */
+const sessionProjections = { register: async () => ({ stateOf: () => undefined }) };
 
 /** A session with a routed request — the shape `compactIfNeeded` measures. */
 const routedAgent = (id = "sess-pressure") => ({
@@ -77,6 +83,7 @@ async function bootRoot({ withMeter = true, withSessions = true, withLlm = true 
   if (withLlm) root.plugin(provider("llm", llm));
   if (withMeter) root.plugin(provider("tokenMeter", tokenMeter));
   if (withSessions) root.plugin(provider("sessions", sessions));
+  root.plugin(provider("sessionProjections", sessionProjections));
   root.plugin(provider("tools", { registered: true }));
   await tick();
   return root;
@@ -130,9 +137,11 @@ test("negative control: the same path rejects when the engine is `new`ed on a to
   root.plugin(provider("llm", llm));
   root.plugin(provider("tokenMeter", tokenMeter));
   root.plugin(provider("sessions", sessions));
+  root.plugin(provider("sessionProjections", sessionProjections));
   root.plugin(provider("tools", {}));
   await tick();
   let engine;
+  let constructError;
   root.plugin({
     name: "manual-construction",
     inject: ["tools"],
@@ -142,10 +151,20 @@ test("negative control: the same path rejects when the engine is `new`ed on a to
           super(ctx, { auto: false });
         }
       }
-      engine = new Bare();
+      try {
+        engine = new Bare();
+      } catch (error) {
+        constructError = error;
+      }
     },
   });
   await tick();
+  if (constructError !== undefined) {
+    // DSH ≥ 0.2.3: the base constructor itself reads `sessionProjections`, so a
+    // tools-only ctx fails even earlier — the same "without inject" failure.
+    assert.match(String(constructError?.message ?? constructError), /without inject/);
+    return;
+  }
   await assert.rejects(
     () => engine.compactIfNeeded(routedAgent(), "pressure", new AbortController().signal),
     /without inject/,
@@ -177,10 +196,12 @@ test("negative control: `new Engine(ctxWithoutInjects)` cannot read tokenMeter",
   root.plugin(provider("llm", llm));
   root.plugin(provider("tokenMeter", tokenMeter));
   root.plugin(provider("sessions", sessions));
+  root.plugin(provider("sessionProjections", sessionProjections));
   root.plugin(provider("tools", {}));
   await tick();
 
   let bare;
+  let constructError;
   root.plugin({
     name: "manual-construction",
     inject: ["tools"],
@@ -190,10 +211,20 @@ test("negative control: `new Engine(ctxWithoutInjects)` cannot read tokenMeter",
           super(ctx, { auto: false });
         }
       }
-      bare = new Bare();
+      try {
+        bare = new Bare();
+      } catch (error) {
+        constructError = error;
+      }
     },
   });
   await tick();
+  if (constructError !== undefined) {
+    // DSH ≥ 0.2.3 reads `sessionProjections` in the base constructor: the bare
+    // construction already fails with the same missing-inject error.
+    assert.match(String(constructError?.message ?? constructError), /without inject/);
+    return;
+  }
   assert.ok(bare, "the direct construction succeeds (the service registers)");
   assert.throws(() => bare.ctx.tokenMeter, /without inject/, "and then the first read throws — the reported failure");
   assert.throws(() => bare.ctx.sessions, /without inject/);
@@ -233,9 +264,12 @@ test("a host without the services leaves the mount pending instead of throwing",
 test("loadContextGcEngine keeps `new Engine()` working without a loader", { skip: noPeers }, async () => {
   // Unit-test fakes and vendored hosts have no `ctx.plugin`; the class must
   // still construct against the captured ctx (the fake-ctx contract).
-  const fakeCtx = { logger: { info() {}, warn() {} }, get: () => undefined, on: () => () => {}, reflect: { provide() {} } };
+  const fakeCtx = { logger: { info() {}, warn() {} }, get: () => undefined, on: () => () => {}, reflect: { provide() {} }, sessionProjections };
   const Engine = await loadContextGcEngine(fakeCtx, { auto: false }, { narrativeEnabled: false });
   assert.ok(Engine);
-  assert.deepEqual(Engine.inject, ["llm", "tokenMeter", "sessions"], "the class declares what its backend reads");
+  // Our floor is always declared; newer backends (DSH ≥ 0.2.3) add their own
+  // reads (`sessionProjections`) — the class must declare the union.
+  for (const name of ["llm", "tokenMeter", "sessions"]) assert.ok(Engine.inject.includes(name), `declares ${name}`);
+  for (const name of Basic.inject ?? []) assert.ok(Engine.inject.includes(name), `declares the backend's ${name}`);
   assert.ok(new Engine(), "constructs without a loader");
 });
