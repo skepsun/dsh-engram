@@ -1,5 +1,7 @@
 # dsh-engram 完整参考手册
 
+> **[中文](REFERENCE.zh.md) · [English](REFERENCE.md)**
+
 > 这是原 README 的完整版（特性细节、兼容性历史、配置全表、故障排查）。入门介绍见 [README.zh.md](../README.zh.md)。
 
 [![CI](https://github.com/skepsun/dsh-engram/actions/workflows/ci.yml/badge.svg)](https://github.com/skepsun/dsh-engram/actions/workflows/ci.yml)

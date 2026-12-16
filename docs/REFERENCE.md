@@ -1,5 +1,7 @@
 # dsh-engram Reference Manual
 
+> **[English](REFERENCE.md) · [中文](REFERENCE.zh.md)**
+
 > The full original README (feature details, compatibility history, full config table, troubleshooting). For the short introduction see [README.md](../README.md).
 
 [![CI](https://github.com/skepsun/dsh-engram/actions/workflows/ci.yml/badge.svg)](https://github.com/skepsun/dsh-engram/actions/workflows/ci.yml)
